@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>Town Create Ultimate Mega++</title>
+<style>
+body{margin:0;font-family:sans-serif;text-align:center;background:#222;color:white;transition:0.5s;}
+body.night{background:#111;}
+header{background:#111;padding:10px;}
+#logo{width:70px;}
+.menu{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;margin:6px;}
+button{padding:6px 10px;}
+.info{font-size:16px;margin:4px;}
+.grid{display:grid;grid-template-columns:repeat(15,32px);justify-content:center;margin:10px auto;}
+.tile{width:32px;height:32px;border:1px solid #555;cursor:pointer;background-size:cover;background-position:center;}
+.shop{background:#111;padding:6px;}
+.quest{background:#222;padding:6px;margin:4px;border:1px solid #555;}
+@media(max-width:600px){.grid{grid-template-columns:repeat(10,32px);}}
+</style>
+</head>
+<body>
+
+<header>
+<svg id="logo" viewBox="0 0 200 200">
+<rect width="200" height="200" rx="20" fill="#4caf50"/>
+<rect x="40" y="90" width="120" height="70" fill="#795548"/>
+<polygon points="40,90 100,40 160,90" fill="#f44336"/>
+<text x="100" y="185" font-size="22" text-anchor="middle" fill="white">TOWN</text>
+</svg>
+<h2>🏙️ Town Create Ultimate Mega++</h2>
+</header>
+
+<div class="menu">
+<button onclick="dbSave()">💾 Save</button>
+<button onclick="dbLoad()">📂 Load</button>
+<button onclick="onlineSave()">🌐 Online Save</button>
+<button onclick="resetGame()">♻ Reset</button>
+</div>
+
+<div class="info">💰 Money: <span id="money">100</span></div>
+<div class="info">🧑 Population: <span id="pop">0</span></div>
+<div class="info">💵 Income/sec: <span id="income">0</span></div>
+<div class="info">🕒 Time: <span id="time">Day</span></div>
+
+<div class="shop">
+Build:
+<button onclick="selectBuild('grass')">Grass</button>
+<button onclick="selectBuild('water')">Water</button>
+<button onclick="selectBuild('mountain')">Mountain</button>
+<button onclick="selectBuild('house')">House</button>
+<button onclick="selectBuild('building')">Building</button>
+<button onclick="selectBuild('factory')">Factory</button>
+</div>
+
+<div id="game" class="grid"></div>
+
+<div class="quest" id="questBox">Quests:</div>
+
+<script id="tiles-data" type="application/json">
+[
+{"id":"grass","img":"https://i.imgur.com/3ZQ3Z6b.png","cost":0,"pop":0,"income":0},
+{"id":"water","img":"https://i.imgur.com/3q2cHkD.png","cost":1,"pop":0,"income":0},
+{"id":"mountain","img":"https://i.imgur.com/M1p3lGh.png","cost":0,"pop":0,"income":0},
+{"id":"house","img":"https://i.imgur.com/0rZ6F2I.png","cost":10,"pop":5,"income":1},
+{"id":"building","img":"https://i.imgur.com/3Y7qX0y.png","cost":20,"pop":20,"income":3},
+{"id":"factory","img":"https://i.imgur.com/7YqJc6F.png","cost":50,"pop":10,"income":5},
+{"id":"fire","img":"https://i.imgur.com/f1Z0b5A.png","cost":0,"pop":0,"income":-5}
+]
+</script>
+
+<script>
+const tiles=JSON.parse(document.getElementById("tiles-data").textContent);
+const GRID=15;
+let money=100,population=0,income=0;
+let currentBuild="house";
+let map=Array(GRID).fill(null).map(()=>Array(GRID).fill("grass"));
+let citizens=[{x:7,y:7},{x:3,y:3},{x:10,y:5}];
+let quests=[
+{name:"Build 5 Houses",done:false,check:()=>countTile('house')>=5,reward:20},
+{name:"Reach 50 Population",done:false,check:()=>population>=50,reward:50}
+];
+
+const game=document.getElementById("game");
+const moneyText=document.getElementById("money");
+const popText=document.getElementById("pop");
+const incomeText=document.getElementById("income");
+const timeText=document.getElementById("time");
+const questBox=document.getElementById("questBox");
+
+function selectBuild(id){currentBuild=id;}
+
+function draw(){
+game.innerHTML="";
+population=0;
+income=0;
+map.forEach((row,y)=>{
+row.forEach((cell,x)=>{
+const tile=tiles.find(t=>t.id===cell);
+population+=tile.pop;
+income+=tile.income;
+const d=document.createElement("div");
+d.className="tile";
+d.style.backgroundImage=`url(${tile.img})`;
+d.onclick=()=>build(x,y);
+game.appendChild(d);
+});
+});
+citizens.forEach(c=>{
+const idx=c.y*GRID+c.x;
+if(game.children[idx]) game.children[idx].textContent="👤";
+});
+moneyText.textContent=money;
+popText.textContent=population;
+incomeText.textContent=income;
+updateQuests();
+}
+
+function build(x,y){
+const tile=tiles.find(t=>t.id===currentBuild);
+if(currentBuild==='water' || currentBuild==='mountain'){map[y][x]=currentBuild;}
+else if(money>=tile.cost){map[y][x]=currentBuild;money-=tile.cost;}
+draw();
+}
+
+function countTile(id){return map.flat().filter(t=>t===id).length;}
+
+function updateQuests(){
+questBox.innerHTML="Quests:<br>";
+quests.forEach(q=>{
+if(!q.done && q.check()){money+=q.reward;q.done=true;alert(`Quest Complete! ${q.name} +${q.reward} Money`);}
+questBox.innerHTML+=`${q.done?"✅":"❌"} ${q.name}<br>`;
+});
+}
+
+// DATABASE SIM
+function dbSave(){localStorage.setItem("town-db",JSON.stringify({map,money}));alert("Saved!");}
+function dbLoad(){const data=JSON.parse(localStorage.getItem("town-db"));if(data){map=data.map;money=data.money;draw();}}
+function onlineSave(){localStorage.setItem("town-online",JSON.stringify({map,money}));alert("Online save simulated!");}
+
+// DAY/NIGHT
+let isDay=true;
+let dayLength=300000,nightLength=300000;
+function switchTime(){isDay=!isDay;document.body.classList.toggle("night",!isDay);timeText.textContent=isDay?"Day":"Night";setTimeout(switchTime,isDay?dayLength:nightLength);}
+setTimeout(switchTime,dayLength);
+
+// INCOME
+setInterval(()=>{money+=income;moneyText.textContent=money;},1000);
+
+// CITIZEN AI
+setInterval(()=>{
+citizens.forEach(c=>{
+c.x+=Math.floor(Math.random()*3)-1;c.y+=Math.floor(Math.random()*3)-1;
+c.x=Math.max(0,Math.min(GRID-1,c.x));
+c.y=Math.max(0,Math.min(GRID-1,c.y));
+});
+draw();
+},2000);
+
+// DISASTER
+setInterval(()=>{
+const x=Math.floor(Math.random()*GRID);
+const y=Math.floor(Math.random()*GRID);
+map[y][x]="fire";
+draw();
+},15000);
+
+function resetGame(){if(confirm("Reset?")){map=Array(GRID).fill(null).map(()=>Array(GRID).fill("grass"));money=100;draw();}}
+
+draw();
+</script>
+<footer style="background:#111;color:#aaa;padding:10px;margin-top:10px;font-size:14px;">
+© 2026 Tanti Org Studio. All rights reserved.
+</footer>
+
+
+</body>
+</html>
